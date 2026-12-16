@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Kamela — The Movie</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --theater: #0a120c;
+        --cream: #f7efdd;
+        --ink: #1d2a1e;
+        --deep: #14301f;
+        --dim: #5c6a58;
+        --border: #ddd0b4;
+        --gold: #c9962e;
+        --gold-deep: #9a7414;
+        --card: #fffaf0;
+        --radius: 12px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: Georgia, "Times New Roman", serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .font-display { font-family: "Playfair Display", Georgia, "Times New Roman", serif; }
+      button { font-family: inherit; cursor: pointer; min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      /* ---------- Theater ---------- */
+      #theater {
+        background: var(--theater);
+        color: var(--cream);
+        height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #stage {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+      }
+      #stage .ambient {
+        position: absolute; inset: 0;
+        width: 100%; height: 100%;
+        object-fit: cover;
+        transform: scale(1.1);
+        opacity: 0.3;
+        filter: blur(24px);
+      }
+      #zoomWrap {
+        position: absolute; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        transition: transform 1500ms ease-in-out;
+        transform-origin: 66% 32%;
+      }
+      #zoomWrap.zooming { transform: scale(3.2); }
+      #frame {
+        position: relative;
+        aspect-ratio: 640 / 1392;
+        height: 100%; max-height: 100%; max-width: 100%;
+        box-shadow: 0 0 80px rgba(0,0,0,0.8);
+        background: #000;
+      }
+      @media (max-aspect-ratio: 640/1392) {
+        #frame { width: 100%; height: auto; }
+      }
+      #frame video {
+        display: block; width: 100%; height: 100%; object-fit: cover;
+      }
+      #finalFrame {
+        position: absolute; inset: 0;
+        width: 100%; height: 100%; object-fit: cover;
+        display: none;
+      }
+      #finalFrame.show { display: block; }
+      #spinner {
+        position: absolute; inset: 0;
+        display: none; align-items: center; justify-content: center;
+        pointer-events: none;
+      }
+      #spinner.show { display: flex; }
+      #spinner span {
+        width: 48px; height: 48px; border-radius: 50%;
+        border: 4px solid rgba(247,239,221,0.25);
+        border-top-color: var(--gold);
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      #playOverlay {
+        position: absolute; inset: 0; width: 100%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+        background: rgba(0,0,0,0.35);
+        border: 0; color: var(--cream);
+        padding: 1rem;
+      }
+      #playOverlay .playBtn {
+        width: 80px; height: 80px; border-radius: 50%;
+        background: var(--gold); color: var(--deep);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.875rem; line-height: 1;
+        box-shadow: 0 0 40px rgba(201,150,46,0.5);
+        padding-left: 6px;
+      }
+      #playOverlay .playName { font-size: 1.5rem; letter-spacing: 0.02em; }
+      #playOverlay .playHint { font-size: 0.875rem; color: rgba(247,239,221,0.85); letter-spacing: 0.02em; }
+      #screenHotspot {
+        position: absolute;
+        left: 30%; top: 7%; width: 70%; height: 57%;
+        border-radius: 6px;
+        border: 1px solid rgba(224,242,254,0.5);
+        background: transparent;
+        display: none;
+        animation: screen-pulse 2.4s ease-in-out infinite;
+      }
+      #screenHotspot.show { display: block; }
+      @keyframes screen-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(160,210,235,0.55), 0 0 42px 10px rgba(140,200,240,0.35); }
+        50% { box-shadow: 0 0 0 14px rgba(160,210,235,0), 0 0 64px 22px rgba(140,200,240,0.55); }
+      }
+      #glow {
+        pointer-events: none;
+        position: absolute; inset: 0;
+        opacity: 0;
+        transition: opacity 1500ms ease-in-out;
+        background: radial-gradient(circle at 66% 32%, #ffffff 0%, #fdf6e0 34%, #f7efdd 62%, #efe3c8 100%);
+      }
+      #glow.on { opacity: 1; }
+      #controls {
+        flex: 0 0 auto;
+        display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+        padding: 0.75rem 1rem;
+      }
+      #controls .left { display: flex; align-items: center; gap: 0.5rem; }
+      .pill {
+        border-radius: 999px;
+        border: 1px solid rgba(247,239,221,0.3);
+        background: transparent; color: var(--cream);
+        padding: 0.375rem 1rem; font-size: 0.875rem;
+      }
+      .pill-gold {
+        background: var(--gold); color: var(--deep);
+        border-color: transparent; font-weight: 600;
+        padding: 0.375rem 1.25rem;
+      }
+      .hidden { display: none !important; }
+
+      /* ---------- Résumé page ---------- */
+      #page {
+        display: none;
+        min-height: 100dvh;
+        background: var(--cream);
+        color: var(--ink);
+      }
+      #page.show { display: block; }
+      #page main {
+        margin: 0 auto; width: 100%; max-width: 48rem;
+        padding: 0 1.25rem 4rem;
+      }
+      #page .topbar {
+        display: flex; align-items: center; justify-content: flex-start;
+        padding-top: 1.25rem;
+      }
+      .pill-dark {
+        border-radius: 999px;
+        border: 1px solid rgba(20,48,31,0.25);
+        background: transparent; color: var(--ink);
+        padding: 0.375rem 1rem; font-size: 0.875rem;
+      }
+      #page header { padding-top: 2.5rem; text-align: center; }
+      #page h1 {
+        margin: 0;
+        font-size: clamp(2.4rem, 9vw, 3rem);
+        font-weight: 700; line-height: 1.15; color: var(--deep);
+      }
+      #page .tagline {
+        margin: 0.75rem 0 0;
+        font-size: 1rem; font-weight: 500;
+        text-transform: uppercase; letter-spacing: 0.18em;
+        color: var(--gold-deep);
+      }
+      #page .about {
+        margin: 1.25rem auto 0; max-width: 36rem;
+        font-size: 1rem; line-height: 1.65;
+      }
+      #page section { margin-top: 3rem; }
+      #page h2 {
+        margin: 0;
+        font-size: 1.5rem; font-weight: 700; color: var(--deep);
+      }
+      #page .rule { margin-top: 0.5rem; height: 2px; width: 3.5rem; background: var(--gold); }
+      #page section p { margin: 1rem 0 0; line-height: 1.65; }
+      #page ul { margin: 1rem 0 0; padding: 0; list-style: none; }
+      #page li { display: flex; gap: 0.75rem; line-height: 1.65; margin-top: 0.625rem; }
+      #page li:first-child { margin-top: 0; }
+      #page li .diamond { margin-top: 0.2rem; color: var(--gold); font-size: 0.8rem; }
+      .two-col { margin-top: 3rem; display: grid; gap: 2.5rem; }
+      .two-col section { margin-top: 0; }
+      @media (min-width: 640px) { .two-col { grid-template-columns: 1fr 1fr; } }
+      .projects { margin-top: 1.25rem; display: grid; gap: 1rem; }
+      @media (min-width: 640px) { .projects { grid-template-columns: 1fr 1fr; } }
+      .project-card {
+        border: 1px solid var(--border);
+        background: var(--card);
+        border-radius: var(--radius);
+        padding: 1.25rem;
+        box-shadow: 0 2px 10px rgba(20,48,31,0.06);
+      }
+      .project-card h3 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--deep); }
+      .project-card p { margin: 0.5rem 0 0 !important; font-size: 0.875rem; line-height: 1.6; color: #3c4a3a; }
+      #page footer {
+        margin-top: 3.5rem; padding-top: 1.5rem;
+        border-top: 1px solid var(--border);
+        text-align: center;
+      }
+      #page footer p { margin: 0; font-size: 0.875rem; color: var(--dim); }
+      #page footer a {
+        display: inline-block; margin-top: 0.75rem; padding: 0.5rem 0;
+        font-size: 0.875rem; font-weight: 600; color: var(--deep);
+        text-decoration: underline; text-underline-offset: 4px;
+      }
+      .fade-up { animation: fade-up 0.7s ease-out both; }
+      @keyframes fade-up {
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #screenHotspot, .fade-up, #spinner span { animation: none; }
+        #zoomWrap, #glow { transition-duration: 80ms; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Theater: the movie -->
+    <div id="theater">
+      <div id="stage">
+        <img class="ambient" src="assets/zipper-still.jpg" alt="" aria-hidden="true" />
+        <div id="zoomWrap">
+          <div id="frame">
+            <video
+              id="movie"
+              src="assets/kamela-movie-web.mp4"
+              poster="assets/zipper-still.jpg"
+              playsinline
+              preload="auto"
+            ></video>
+            <div id="spinner" aria-hidden="true"><span></span></div>
+            <img
+              id="finalFrame"
+              src="assets/final-frame.jpg"
+              alt="Kam at her desk, eyes closed, smiling in front of her glowing computer screen"
+            />
+            <button id="playOverlay" type="button" aria-label="Play the movie with sound">
+              <span class="playBtn" aria-hidden="true">▶</span>
+              <span class="playName font-display">Kamela Williamson</span>
+              <span class="playHint">Tap to play — with sound</span>
+            </button>
+            <button id="screenHotspot" type="button" aria-label="Enter — Kamela's résumé and projects"></button>
+          </div>
+        </div>
+        <div id="glow" aria-hidden="true"></div>
+      </div>
+      <div id="controls">
+        <div class="left">
+          <button id="pauseBtn" type="button" class="pill hidden" aria-label="Pause the movie">❚❚ Pause</button>
+          <button id="soundBtn" type="button" class="pill hidden" aria-label="Turn the movie sound on">Sound off</button>
+          <button id="replayBtn" type="button" class="pill hidden" aria-label="Replay the movie">↺ Replay</button>
+        </div>
+        <button id="enterBtn" type="button" class="pill pill-gold hidden" aria-label="Enter — résumé and projects">Enter</button>
+        <button id="skipBtn" type="button" class="pill" aria-label="Skip intro">Skip intro</button>
+      </div>
+    </div>
+
+    <!-- The revealed page: résumé + projects -->
+    <div id="page">
+      <main>
+        <div class="topbar">
+          <button id="watchAgainBtn" type="button" class="pill-dark" aria-label="Watch the movie again">↺ Watch the movie</button>
+        </div>
+
+        <header class="fade-up">
+          <h1 class="font-display">Kamela Williamson</h1>
+          <p class="tagline">Salesforce Admin + Agentforce · Local SEO</p>
+          <p class="about">Freelance since 2021 — SEO, blogs, and websites, with a background ghostwriting for realtors. Now adding Salesforce: working toward the Platform Administrator certification, with Agentforce next.</p>
+        </header>
+
+        <section aria-label="Résumé highlights" class="fade-up" style="animation-delay:80ms">
+          <h2 class="font-display">Résumé Highlights</h2>
+          <div class="rule"></div>
+          <ul>
+            <li><span class="diamond" aria-hidden="true">◆</span><span>Salesforce portfolio builds: nonprofit donor follow-up · ClaimTrack Health · Summit Ridge Realty</span></li>
+            <li><span class="diamond" aria-hidden="true">◆</span><span>Local SEO for independent businesses — Cottonwood &amp; the Verde Valley, Arizona</span></li>
+            <li><span class="diamond" aria-hidden="true">◆</span><span>All-organic method: blog posts, featuring local businesses, answering real questions, relationships, area photos</span></li>
+            <li><span class="diamond" aria-hidden="true">◆</span><span>Freelance SEO, blogging &amp; ghostwriting since April 2021</span></li>
+          </ul>
+        </section>
+
+        <div class="two-col">
+          <section aria-label="Salesforce Admin and Agentforce" class="fade-up" style="animation-delay:140ms">
+            <h2 class="font-display">Salesforce Admin + Agentforce</h2>
+            <div class="rule"></div>
+            <p>Working toward the Salesforce Platform Administrator certification, with Agentforce (AI-102) after that. The portfolio — a nonprofit donor follow-up system, ClaimTrack Health, and Summit Ridge Realty — is built to practice real admin work: objects, automation, security, and reports.</p>
+          </section>
+          <section aria-label="Local SEO" class="fade-up" style="animation-delay:200ms">
+            <h2 class="font-display">Local SEO</h2>
+            <div class="rule"></div>
+            <p>Local visibility for independent businesses, all organic — real, verified problems only, never manufactured ones. Local Foundation setup, Local Visibility and Tier 3 monthly tiers, and a visitor-season package; free starter checklists lead to DIY guides and done-for-you work.</p>
+          </section>
+        </div>
+
+        <section aria-label="Projects" class="fade-up" style="animation-delay:260ms">
+          <h2 class="font-display">Projects</h2>
+          <div class="rule"></div>
+          <div class="projects">
+            <article class="project-card">
+              <h3 class="font-display">Résumé</h3>
+              <p>The full résumé — experience, skills, and background.</p>
+            </article>
+            <article class="project-card">
+              <h3 class="font-display">Salesforce + Agentforce</h3>
+              <p>Admin portfolio builds and the road to certification: nonprofit donor follow-up, ClaimTrack Health, Summit Ridge Realty.</p>
+            </article>
+            <article class="project-card">
+              <h3 class="font-display">Local SEO</h3>
+              <p>Verde Valley Collective — local visibility for independent businesses, all organic.</p>
+            </article>
+            <article class="project-card">
+              <h3 class="font-display">Zoltar &amp; Hazel</h3>
+              <p>Fortune-teller characters with real recorded voices — ask, and they answer.</p>
+            </article>
+            <article class="project-card">
+              <h3 class="font-display">Meditation Room</h3>
+              <p>A quiet interactive room: rakeable zen sand, stacking stones, a singing bowl, and a breathing light.</p>
+            </article>
+            <article class="project-card">
+              <h3 class="font-display">Things I've Built</h3>
+              <p>Guides, libraries, and playful little sites — hundreds of them, each one an experiment.</p>
+            </article>
+          </div>
+        </section>
+
+        <footer class="fade-up" style="animation-delay:320ms">
+          <p>Based in the Verde Valley, Arizona · kamela.dev</p>
+          <a href="assets/kamela-movie-web.mp4" download="kamela-the-movie.mp4" aria-label="Download the movie">Download the movie</a>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        var ZOOM_MS = 1500;
+        var video = document.getElementById("movie");
+        var theater = document.getElementById("theater");
+        var page = document.getElementById("page");
+        var zoomWrap = document.getElementById("zoomWrap");
+        var glow = document.getElementById("glow");
+        var spinner = document.getElementById("spinner");
+        var finalFrame = document.getElementById("finalFrame");
+        var playOverlay = document.getElementById("playOverlay");
+        var hotspot = document.getElementById("screenHotspot");
+        var pauseBtn = document.getElementById("pauseBtn");
+        var soundBtn = document.getElementById("soundBtn");
+        var replayBtn = document.getElementById("replayBtn");
+        var enterBtn = document.getElementById("enterBtn");
+        var skipBtn = document.getElementById("skipBtn");
+        var watchAgainBtn = document.getElementById("watchAgainBtn");
+
+        var playback = "idle"; // idle | playing | paused | ended
+        var soundOn = false;
+        var phase = "theater"; // theater | zooming | page
+
+        function show(el) { el.classList.remove("hidden"); }
+        function hide(el) { el.classList.add("hidden"); }
+
+        function syncControls() {
+          if (playback === "playing" || playback === "paused") {
+            show(pauseBtn); show(soundBtn); hide(replayBtn);
+            pauseBtn.textContent = playback === "paused" ? "▶ Play" : "❚❚ Pause";
+            pauseBtn.setAttribute("aria-label", playback === "paused" ? "Resume the movie" : "Pause the movie");
+            soundBtn.textContent = soundOn ? "Sound on" : "Sound off";
+            soundBtn.setAttribute("aria-label", soundOn ? "Mute the movie" : "Turn the movie sound on");
+          } else if (playback === "ended") {
+            hide(pauseBtn); hide(soundBtn); show(replayBtn);
+          } else {
+            hide(pauseBtn); hide(soundBtn); hide(replayBtn);
+          }
+          if (playback === "ended") { show(enterBtn); hide(skipBtn); }
+          else { hide(enterBtn); show(skipBtn); }
+        }
+
+        // The movie only starts on a tap, and that tap is what lets the
+        // browser play it WITH sound — starting muted and unmuting later
+        // leaves phones silent even when the toggle says "on".
+        function startWithSound() {
+          video.muted = false;
+          video.volume = 1;
+          soundOn = true;
+          video.play().then(function () {
+            playback = "playing";
+            playOverlay.style.display = "none";
+            syncControls();
+          }).catch(function () {
+            playback = "idle";
+            syncControls();
+          });
+        }
+
+        function togglePause() {
+          if (playback === "ended" || playback === "idle") return;
+          if (video.paused) {
+            video.play().then(function () { playback = "playing"; syncControls(); }).catch(function () {});
+          } else {
+            video.pause();
+            playback = "paused";
+            syncControls();
+          }
+        }
+
+        function toggleSound() {
+          var on = video.muted;
+          video.muted = !on;
+          if (on) video.volume = 1;
+          soundOn = on;
+          if (on && video.paused && playback !== "ended") {
+            video.play().then(function () { playback = "playing"; syncControls(); }).catch(function () {});
+          }
+          syncControls();
+        }
+
+        function setEnded() {
+          playback = "ended";
+          spinner.classList.remove("show");
+          finalFrame.classList.add("show");
+          hotspot.classList.add("show");
+          syncControls();
+        }
+
+        function skipToEnd() {
+          video.pause();
+          try { video.currentTime = Math.max(0, video.duration - 0.05); } catch (e) {}
+          playOverlay.style.display = "none";
+          setEnded();
+        }
+
+        function replay() {
+          finalFrame.classList.remove("show");
+          hotspot.classList.remove("show");
+          video.currentTime = 0;
+          video.muted = !soundOn;
+          video.play().then(function () { playback = "playing"; syncControls(); })
+            .catch(function () { playback = "idle"; syncControls(); });
+        }
+
+        function enter() {
+          if (phase !== "theater") return;
+          phase = "zooming";
+          var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          zoomWrap.classList.add("zooming");
+          glow.classList.add("on");
+          window.setTimeout(function () {
+            phase = "page";
+            theater.style.display = "none";
+            page.classList.add("show");
+            window.scrollTo(0, 0);
+          }, reduced ? 80 : ZOOM_MS);
+        }
+
+        function watchAgain() {
+          page.classList.remove("show");
+          theater.style.display = "";
+          zoomWrap.classList.remove("zooming");
+          glow.classList.remove("on");
+          phase = "theater";
+          playback = "idle";
+          finalFrame.classList.remove("show");
+          hotspot.classList.remove("show");
+          playOverlay.style.display = "";
+          try { video.pause(); video.currentTime = 0; } catch (e) {}
+          syncControls();
+          window.scrollTo(0, 0);
+        }
+
+        playOverlay.addEventListener("click", startWithSound);
+        video.addEventListener("click", togglePause);
+        video.addEventListener("ended", setEnded);
+        video.addEventListener("waiting", function () {
+          if (playback === "playing" && playback !== "ended") spinner.classList.add("show");
+        });
+        video.addEventListener("playing", function () { spinner.classList.remove("show"); });
+        video.addEventListener("canplay", function () { spinner.classList.remove("show"); });
+        pauseBtn.addEventListener("click", togglePause);
+        soundBtn.addEventListener("click", toggleSound);
+        replayBtn.addEventListener("click", replay);
+        skipBtn.addEventListener("click", skipToEnd);
+        enterBtn.addEventListener("click", enter);
+        hotspot.addEventListener("click", enter);
+        watchAgainBtn.addEventListener("click", watchAgain);
+
+        syncControls();
+      })();
+    </script>
+  </body>
+</html>
